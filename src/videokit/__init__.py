@@ -2439,8 +2439,8 @@ _SUBCOMMANDS: dict[str, tuple[str, str]] = {
     ),
     "srt-check": (
         "videokit srt-check <视频或音频> <字幕.srt> [--asr words.json] "
-        "[--out 目录] [--fix 修正.srt] [--repeats null] [--model large-v3] "
-        "[--device auto]",
+        "[--out 目录] [--fix 修正.srt] [--repeats null] [--summary] "
+        "[--model large-v3] [--device auto]",
         "字幕体检。把已有 SRT 的每条文本对齐到词级时间戳，报偏移、重复段、"
         "精确 1 秒段和未匹配条目。退出码 0 表示通过，1 表示不合格。"
         "--fix 另写一份修正时间的 SRT，不补文本。",
@@ -2463,6 +2463,7 @@ _OPTIONS_HELP = """选项
   --asr words.json   仅 srt-check。已有词级 ASR JSON，省略则现场转写并缓存。
   --fix 修正.srt     仅 srt-check。另写一份修正时间的字幕。
   --repeats null     仅 srt-check。重复段处理：null 留空，interpolate 插值。
+  --summary          仅 srt-check。只打印五行 ASCII 摘要，给 Agent 读。
   -h, --help         显示帮助。
 """
 

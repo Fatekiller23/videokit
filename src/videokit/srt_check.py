@@ -600,6 +600,41 @@ def write_fixed_srt(report: dict, path: Path) -> Path:
     return write_srt_text(Path(path), text)
 
 
+def _next_action(report: dict) -> str:
+    """The one action an agent should take next, in priority order."""
+    if report["verdict"] == "pass":
+        return "deliver"
+    if report["duplicate_runs"]:
+        return (
+            "retranscribe_then_recheck"
+            if report["asr_word_loops"]
+            else "review_repeats_then_recheck"
+        )
+    if report["unmatched"] > 0 or any(
+        "low_match" in cue["flags"] for cue in report["cues"]
+    ):
+        return "fix_text_then_recheck"
+    if report["fixed_grid_runs"] or report["offset_gt_1s"]:
+        return "retime_then_recheck"
+    return "review_then_recheck"
+
+
+def _print_summary(report: dict) -> None:
+    """Five ASCII lines for an agent. The full report stays on disk."""
+    print(f"verdict={report['verdict']}")
+    print(
+        f"fixed_grids={len(report['fixed_grid_runs'])} "
+        f"offsets_gt_1s={report['offset_gt_1s']} "
+        f"max_offset={report['max_offset']:.2f}"
+    )
+    print(f"duplicate_runs={len(report['duplicate_runs'])}")
+    print(
+        f"unmatched={report['unmatched']} "
+        f"asr_word_loops={len(report['asr_word_loops'])}"
+    )
+    print(f"next_action={_next_action(report)}")
+
+
 def _print_report(report: dict, path: Path) -> None:
     print(f"字幕 {report['cue_count']} 条，词 {report['word_count']} 个")
     print(f"对齐 {report['matched']} 条，未匹配 {report['unmatched']} 条")
@@ -642,6 +677,7 @@ def srt_check_command(rest: Sequence[str]) -> int:
     device = _option(rest, "--device") or "auto"
     repeats = _option(rest, "--repeats") or "null"
     force = "--force" in rest
+    summary = "--summary" in rest
 
     if device not in ("auto", "cuda", "cpu"):
         return _usage_error(f"--device 只能是 auto / cuda / cpu，收到 {device}")
@@ -682,7 +718,10 @@ def srt_check_command(rest: Sequence[str]) -> int:
     report_path.write_text(
         json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8"
     )
-    _print_report(report, report_path)
+    if summary:
+        _print_summary(report)
+    else:
+        _print_report(report, report_path)
     if fix:
         fixed = write_fixed_srt(report, Path(fix))
         print(f"已写修正字幕：{fixed}")

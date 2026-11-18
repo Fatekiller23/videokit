@@ -28,6 +28,7 @@ videokit srt-check "D:\videos\talk.mp4" "D:\videos\talk.srt" --asr words.json
 | `--repeats interpolate` | 可疑重复段按前后邻居插值。 |
 | `--model large-v3` | Whisper 模型。 |
 | `--device auto` | `auto`、`cuda` 或 `cpu`。 |
+| `--summary` | 只打印五行 ASCII 摘要，给 Agent 读。 |
 | `--force` | 忽略 ASR 缓存，重新转写。 |
 
 ## 报告
@@ -47,6 +48,31 @@ videokit srt-check "D:\videos\talk.mp4" "D:\videos\talk.srt" --asr words.json
 | `verdict` | `pass` 或 `fail` |
 
 每条字幕还有 `predicted_start`、`predicted_end`、`source`、`flags`、`match_ratio` 和 `offset`。
+
+## Agent 摘要
+
+`--summary` 只打印五行，全部是 ASCII，适合 Agent 直接读。
+
+```
+verdict=fail
+fixed_grids=10 offsets_gt_1s=93 max_offset=10.68
+duplicate_runs=4
+unmatched=67 asr_word_loops=4
+next_action=retranscribe_then_recheck
+```
+
+`next_action` 的取值。
+
+| 值 | 下一步 |
+| --- | --- |
+| `deliver` | 交付 |
+| `retime_then_recheck` | 用 `--fix` 重排时间，再检查 |
+| `retranscribe_then_recheck` | 重转写重复段，再检查 |
+| `review_repeats_then_recheck` | 看音频证据，确认真实重复后记例外，否则重转写 |
+| `fix_text_then_recheck` | 修文本，不要只改时间 |
+| `review_then_recheck` | 人工看报告 |
+
+完整报告仍在 `<字幕名>.check.json`。
 
 ## 判定
 

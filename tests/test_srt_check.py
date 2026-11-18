@@ -163,3 +163,40 @@ def test_check_reports_a_duplicate_run(tmp_path):
 
 def test_srt_check_command_rejects_a_bad_device():
     assert sc.srt_check_command(["a.mp4", "a.srt", "--device", "tpu"]) == 2
+
+
+def test_summary_is_five_ascii_lines(capsys):
+    report = {
+        "verdict": "fail",
+        "fixed_grid_runs": [{}, {}],
+        "offset_gt_1s": 3,
+        "max_offset": 2.5,
+        "duplicate_runs": [{}],
+        "unmatched": 4,
+        "asr_word_loops": [{}],
+        "cues": [],
+    }
+    sc._print_summary(report)
+    out = capsys.readouterr().out
+    lines = out.strip().splitlines()
+    assert len(lines) == 5
+    assert lines[0] == "verdict=fail"
+    assert lines[-1] == "next_action=retranscribe_then_recheck"
+    assert out.isascii()
+
+
+def test_next_action_is_deliver_when_the_report_passes():
+    assert sc._next_action({"verdict": "pass"}) == "deliver"
+
+
+def test_next_action_is_retime_when_only_timing_is_broken():
+    report = {
+        "verdict": "fail",
+        "duplicate_runs": [],
+        "unmatched": 0,
+        "asr_word_loops": [],
+        "fixed_grid_runs": [{}],
+        "offset_gt_1s": 2,
+        "cues": [],
+    }
+    assert sc._next_action(report) == "retime_then_recheck"
