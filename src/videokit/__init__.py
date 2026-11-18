@@ -2382,6 +2382,8 @@ _USAGE = """usage: videokit <子命令> <BV号或链接或本地文件> [选项]
   login       登录一次。拉起浏览器扫码，凭据落盘，之后不必再登。
   srt         字幕。把本地视频文件转成 SRT。本地没有平台字幕可查，
               一律走语音识别，产物是与视频同名的 .srt。
+  srt-check   体检。把已有 SRT 对齐到词级时间戳，报偏移、重复段和未匹配条目。
+              退出码 0 表示通过，1 表示不合格。--fix 可另写一份修正字幕。
 
 选项
   --parts 3,4        只处理这几讲。省略表示全部讲次。
@@ -2435,6 +2437,14 @@ _SUBCOMMANDS: dict[str, tuple[str, str]] = {
         "本地视频转 SRT 字幕。抽 16 kHz 单声道音频，用 faster-whisper 转写，"
         "按时间戳写 .srt。省略 --out 时落在视频旁边。目录参数取其中所有视频。",
     ),
+    "srt-check": (
+        "videokit srt-check <视频或音频> <字幕.srt> [--asr words.json] "
+        "[--out 目录] [--fix 修正.srt] [--repeats null] [--model large-v3] "
+        "[--device auto]",
+        "字幕体检。把已有 SRT 的每条文本对齐到词级时间戳，报偏移、重复段、"
+        "精确 1 秒段和未匹配条目。退出码 0 表示通过，1 表示不合格。"
+        "--fix 另写一份修正时间的 SRT，不补文本。",
+    ),
     "login": (
         "videokit login",
         "登录一次。拉起浏览器窗口，扫码后把凭据落盘，"
@@ -2450,6 +2460,9 @@ _OPTIONS_HELP = """选项
   --model large-v3   仅 srt。Whisper 模型名，省略用 large-v3。
   --device auto      仅 srt。auto / cuda / cpu。auto 先试显卡，起不来退 CPU。
   --language en      仅 srt。指定语种，省略由模型自己判定。
+  --asr words.json   仅 srt-check。已有词级 ASR JSON，省略则现场转写并缓存。
+  --fix 修正.srt     仅 srt-check。另写一份修正时间的字幕。
+  --repeats null     仅 srt-check。重复段处理：null 留空，interpolate 插值。
   -h, --help         显示帮助。
 """
 
@@ -2461,6 +2474,7 @@ _HELP_FLAGS = ("-h", "--help")
 _VALUE_OPTIONS = (
     "--parts", "--out", "--audio-out", "--quality",
     "--model", "--device", "--language",
+    "--asr", "--fix", "--repeats",
 )
 
 
@@ -2576,6 +2590,10 @@ def _dispatch(argv: list[str]) -> int:
         from .local import srt_command
 
         return srt_command(rest)
+    if name == "srt-check":
+        from .srt_check import srt_check_command
+
+        return srt_check_command(rest)
     return _login_command(rest)
 
 

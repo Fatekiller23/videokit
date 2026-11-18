@@ -31,12 +31,20 @@ videokit login
 
 videokit srt "D:\videos\talk.mp4" --out subtitles
 videokit srt "D:\videos" --language en
+
+videokit srt-check "D:\videos\talk.mp4" "D:\videos\talk.srt"
+videokit srt-check "D:\videos\talk.mp4" "D:\videos\talk.srt" --fix "D:\videos\talk.fixed.srt"
 ```
 
 `videokit srt` 接受多个文件或目录。目录取其中所有认得的容器，产物默认落在视频旁边，
 同名 `.srt`。已有字幕且比视频新时跳过，`--force` 重做。
 
-退出码：0 全部成功或全部跳过，1 有文件失败，2 参数错。
+`videokit srt-check` 体检已有字幕。它把每条字幕的文本对齐到词级时间戳，报偏移、
+重复段、精确 1 秒段和未匹配条目。退出码 0 表示通过，1 表示不合格。`--fix` 另写
+一份修正时间的 SRT，不改文本。
+
+退出码：`srt` 0 全部成功或全部跳过，1 有文件失败，2 参数错。
+`srt-check` 0 通过，1 不合格，2 参数错。
 
 ## 两条链路的引擎不同
 
@@ -51,6 +59,7 @@ videokit srt "D:\videos" --language en
 
 - `src/videokit/__init__.py` B 站链路与命令行派发。规格见 [docs/bilibili-pipeline.md](docs/bilibili-pipeline.md)。
 - `src/videokit/local.py` 本地文件链路。规格见 [docs/local-srt.md](docs/local-srt.md)。
+- `src/videokit/srt_check.py` 字幕体检与重对齐。规格见 [docs/srt-check.md](docs/srt-check.md)。
 - `docs/known-issues.md` 踩过的坑，含 faster-whisper 在 PyAV 19 上的崩溃与绕法。
 - `tests/` 单元测试；`_live_*` 开头的是真机脚本，不打桩。
 
@@ -63,5 +72,5 @@ EcoBuddy 的工作台是调用方：它按路径依赖装这个包，页面上�
 ## 已知限制
 
 - 只做 B 站这条链接链路。其他站点未测。
-- 本地文件这条链路不产出词级时间戳，字幕按句切。
+- 本地文件的 `srt` 链路不产出词级时间戳，字幕按句切。`srt-check` 会另跑一次词级识别来校验和重对齐。
 - 中文走 Whisper 时标点质量低于 `ct-punc`。要中文文稿请走 B 站链路的 `transcript`。
