@@ -222,6 +222,29 @@ def _transient(stderr: str) -> bool:
     return any(marker in stderr for marker in _TRANSIENT_ERRORS)
 
 
+def _child_env() -> dict[str, str]:
+    """The environment yt-dlp is started with.
+
+    uv's Windows venv launcher exports `PYTHONHOME` (and its own
+    `UV_INTERNAL__PYTHONHOME`) pointing at the base interpreter so the venv's
+    `python.exe` can find its standard library. Children inherit both. When
+    yt-dlp's launcher starts a different interpreter than those variables name,
+    CPython mixes one install's standard library with another install's `_sre`
+    and dies at import:
+
+        AssertionError: SRE module mismatch
+
+    Measured 2026-12-05: `videokit probe` failed this way on every run, while
+    the identical `yt-dlp` command succeeded from a shell whose environment has
+    neither variable. yt-dlp is an external program and must resolve its own
+    stdlib, so both are removed for the child rather than left to luck.
+    """
+    env = dict(os.environ)
+    for name in ("PYTHONHOME", "UV_INTERNAL__PYTHONHOME"):
+        env.pop(name, None)
+    return env
+
+
 def _start(command: list[str]) -> subprocess.Popen:
     try:
         return subprocess.Popen(
@@ -229,6 +252,7 @@ def _start(command: list[str]) -> subprocess.Popen:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            env=_child_env(),
         )
     except FileNotFoundError as exc:
         raise VideoKitError(f"could not execute {command[0]!r}: {exc}") from exc
@@ -308,7 +332,9 @@ def _run(
         try:
             if timeout_sec is None:
                 try:
-                    proc = subprocess.run(command, capture_output=True, text=True)
+                    proc = subprocess.run(
+                        command, capture_output=True, text=True, env=_child_env()
+                    )
                 except FileNotFoundError as exc:
                     raise VideoKitError(
                         f"could not execute {command[0]!r}: {exc}"

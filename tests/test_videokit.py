@@ -19,6 +19,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 MODULE = REPO / "src" / "videokit" / "__init__.py"
@@ -336,6 +337,43 @@ class RunBoundary(unittest.TestCase):
         result = videokit._run(["--list-subs"], None)
         self.assertIn("BV1x_p1", result.stdout)
         self.assertIn("WARNING: x", result.stderr)
+
+    def test_the_uv_launcher_variables_do_not_reach_yt_dlp(self):
+        # uv's Windows venv launcher exports these two for the venv's own
+        # python, and children inherit them. When the child is a different
+        # interpreter it imports one install's stdlib against another's `_sre`
+        # and dies at startup with "SRE module mismatch". Measured 2026-12-05:
+        # every `videokit probe` failed that way while the same yt-dlp command
+        # ran fine from a shell that had neither variable. yt-dlp is an external
+        # program, so it must resolve its own standard library.
+        import subprocess as sp
+
+        seen: dict = {}
+        original = sp.run
+
+        def fake_run(cmd, **kwargs):
+            seen.update(kwargs)
+
+            class R:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+
+            return R()
+
+        sp.run = fake_run
+        self.addCleanup(setattr, sp, "run", original)
+
+        with mock.patch.dict(
+            os.environ,
+            {"PYTHONHOME": r"C:\base", "UV_INTERNAL__PYTHONHOME": r"C:\base"},
+        ):
+            videokit._run(["--version"], videokit.NO_COOKIES)
+
+        self.assertIn("env", seen)
+        self.assertNotIn("PYTHONHOME", seen["env"])
+        self.assertNotIn("UV_INTERNAL__PYTHONHOME", seen["env"])
+        self.assertIn("PATH", seen["env"])
 
 
 class ProbeEvents(unittest.TestCase):
